@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.7
+- "Ask" hosts: after **Cancel** on the password dialog it no longer comes back by itself every few seconds (live
+  updates reconnected the terminal); it opens again only from **Enter password** or by opening a session.
+
 ## v0.9.6
 - Hosts can be **saved in this browser only**: address and password encrypted with a PIN in localStorage; the
   console keeps nothing about them on disk and other browsers don't list them. The PIN is asked once per visit,

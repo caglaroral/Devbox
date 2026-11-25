@@ -670,7 +670,8 @@ function applySnapshot(snap) {
     else if (S.current && applySnapshot.seen === `${S.hostId}/${S.current}`) {
       applySnapshot.seen = null; closeWs(); toast(`${S.current} closed`); go("#/sessions"); return;
     }
-    if (w?.running && (!ws || wsKind !== "tmux")) { overlay(null); connect(); }
+    // a locked "ask" host: the password is asked when the user acts (opens it, "Enter password"), not by itself
+    if (w?.running && (!ws || wsKind !== "tmux")) { if (!curHost()?.locked) { overlay(null); connect(); } }
     else if (w && !w.running && (ws || $("#termOverlay").dataset.stopped !== w.name)) { closeWs(); showStopped(w); } // (also replaces "Connecting…"/"not found")
   }
 }
@@ -2248,10 +2249,10 @@ document.addEventListener("visibilitychange", () => {
   holdAsk();
   if (askResume) { askResume = false; if (isTermRoute() && !ws) return connect(); }
   if (renderAll.pending) { renderAll.pending = false; renderAll(); }
-  if (isTermRoute() && !ws) connect();
+  if (isTermRoute() && !ws) { if (!curHost()?.locked) connect(); }
   else { checkAlive(); claimSize(); }
 });
-window.addEventListener("online", () => { wsRetry = 0; if (isTermRoute()) (ws ? checkAlive() : connect()); });
+window.addEventListener("online", () => { wsRetry = 0; if (isTermRoute()) (ws ? checkAlive() : !curHost()?.locked && connect()); });
 
 (async function init() {
   const m = location.hash.match(/^#\/h\/([^/]+)/);

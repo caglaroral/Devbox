@@ -92,6 +92,26 @@ fs.mkdirSync(OUT, { recursive: true });
     console.log(`browser host editor address=${filled} after delete: in browser=${left} listed=${!gone}`);
     if (filled !== "fakehost" || left || !gone) errors.push("browser host: edit / delete failed");
   }
+  // "ask" host, locked: Cancel on the password dialog leaves it closed (the live updates must not reopen it);
+  // "Enter password" on the terminal opens it again
+  await d.evaluate(async () => {
+    const j = (m, u, b) => fetch(u, { method: m, headers: { "Content-Type": "application/json" }, body: b && JSON.stringify(b) });
+    await j("POST", "/api/hosts", { label: "Lockbox", hostname: "fakehost", username: "dev3", auth: "ask", password: "secret" });
+    await j("POST", "/api/sessions?host=lockbox", { name: "lk1", cwd: "~", command: "sleep 600" });
+    await j("POST", "/api/hosts/lockbox/lock");
+  });
+  await d.goto(U + "/#/h/lockbox/term/lk1"); await d.reload();
+  await d.waitForSelector("#unlockDlg[open]", { timeout: 10000 }).catch(() => {});
+  const asked = await d.isVisible("#unlockDlg");
+  await d.click("#unlockCancel"); await d.waitForTimeout(6000);
+  const reopened = await d.isVisible("#unlockDlg");
+  await d.click('#termOverlay [data-ov="unlock"]').catch(() => {}); await d.waitForTimeout(500);
+  const byButton = await d.isVisible("#unlockDlg");
+  if (byButton) await d.click("#unlockCancel");
+  console.log(`ask host locked: asked=${asked} reopened by itself after Cancel=${reopened} opened by the button=${byButton}`);
+  if (!asked || reopened || !byButton) errors.push("ask host: password dialog after Cancel misbehaves");
+  await d.goto(U + "/#/h/local/sessions"); await d.waitForTimeout(500);
+  await d.evaluate(() => fetch("/api/hosts/lockbox", { method: "DELETE" }));
   await d.goto(U + "/#/settings"); await d.waitForTimeout(800); await shot(d, "d6-settings");
   await d.goto(U + "/#/team"); await d.waitForTimeout(800); await shot(d, "d7-team");
 
