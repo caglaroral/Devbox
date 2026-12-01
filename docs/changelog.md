@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.8
+- The lock panel of an "ask" host covers the terminal fully: the last screen of another session (e.g. red / green
+  diff lines) no longer shows through it.
+
 ## v0.9.7
 - "Ask" hosts: after **Cancel** on the password dialog it no longer comes back by itself every few seconds (live
   updates reconnected the terminal); it opens again only from **Enter password** or by opening a session.

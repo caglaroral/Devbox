@@ -103,6 +103,8 @@ fs.mkdirSync(OUT, { recursive: true });
   await d.goto(U + "/#/h/lockbox/term/lk1"); await d.reload();
   await d.waitForSelector("#unlockDlg[open]", { timeout: 10000 }).catch(() => {});
   const asked = await d.isVisible("#unlockDlg");
+  if (!(await d.evaluate(() => document.querySelector("#termOverlay").classList.contains("solid"))))
+    errors.push("ask host locked: the terminal's last screen shows through the lock panel");
   await d.click("#unlockCancel"); await d.waitForTimeout(6000);
   const reopened = await d.isVisible("#unlockDlg");
   await d.click('#termOverlay [data-ov="unlock"]').catch(() => {}); await d.waitForTimeout(500);

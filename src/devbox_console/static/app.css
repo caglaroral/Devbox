@@ -123,6 +123,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #termOverlay { z-index: 8; } /* above all of xterm's own layers (helpers 5, decorations 6), or its buttons get no taps */
 #termOverlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(1,4,9,.6); color: #e6edf3; font-size: 14px; }
+#termOverlay.solid { background: #0d1117; }
 .xterm .xterm-viewport { background: #0d1117 !important; }
 .xterm-viewport::-webkit-scrollbar { width: 8px; }
 .xterm-viewport::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }

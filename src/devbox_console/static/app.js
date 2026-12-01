@@ -158,9 +158,10 @@ const isBuf = () => wsBuf && wsKind === "tmux";
 const wantDims = () => fit.proposeDimensions() || { cols: term.cols, rows: term.rows }; // when the console said it is restarting (close code 1012)
 let ws = null, wsKind = null, wsSess = null, wsWanted = false, wsRetry = 0, ctrlArmed = false;
 function wsSend(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
-function overlay(msg, html = false) {
+function overlay(msg, html = false, solid = false) {
   const o = $("#termOverlay");
   if (!html) o.dataset.stopped = ""; // only showStopped() puts the stopped panel up
+  o.classList.toggle("solid", solid); // nothing connected behind it: hide what the terminal showed last
   if (!msg) return o.classList.add("hidden");
   if (html) o.innerHTML = msg; else o.textContent = msg;
   o.classList.remove("hidden");
@@ -251,7 +252,7 @@ function connect() {
       if (ev.data === "locked") { // "ask" host: the password opens the connection for this terminal
         wsWanted = false;
         overlay(`<div class="stopped-box"><b>🔒 ${esc(hostLabel(S.hostId))}</b><span>This host asks for the password at every connection.</span>
-          <div><button class="btn primary" data-ov="unlock">Enter password</button></div></div>`, true);
+          <div><button class="btn primary" data-ov="unlock">Enter password</button></div></div>`, true, true);
         unlockHost(S.hostId, () => { if (isTermRoute()) connect(); });
         return;
       }
