@@ -1,54 +1,54 @@
 # Devbox
 
-Tarayıcıdan (mobil dahil) **Claude Code** oturumlarını yöneten web konsolu. Her oturum, seçilen bir başlangıç klasöründe tmux içinde çalışan bir `claude`'dur. Oturumlar bu makinede ya da SSH ile bağlanılan istediğiniz sayıda uzak makinede olabilir. Termius'un web arayüzüne benzer.
+A web console for managing **Claude Code** sessions from the browser (phones included). Each session is a `claude` running in tmux in a chosen start folder, on this machine or on any number of remote machines reached over SSH. Think of Termius's web UI.
 
-- **Giriş:** Makinenin Linux kullanıcısıyla (PAM), Proxmox'taki gibi. Shell ve oturumlar o kullanıcı olarak çalışır.
-- **Hosts & sessions ağacı:** Host ve oturum ekleme/düzenleme/silme. Her oturumun yanındaki nokta Claude Code'un durumunu gösterir: 🟢 çalışıyor · 🟡 onay bekliyor · ⚪ boşta.
-- **Kapat… düğmesi:** "Sadece görünümden kaldır" (oturum çalışmaya devam eder, geri getirilebilir), "durdur" ya da "sil". Makinedeki konsol dışında açılmış tmux oturumları da listelenir.
-- **Shell / SSH:** Her host'ta düz bir shell; kurulumlar buradan yapılabilir.
-- **Team:** Oturumların birbirine ve size yazdığı mesaj panosu (`devbox-msg`).
-- **Settings:** API anahtarları, varsayılanlar, konsolun SSH anahtarı.
-- **Gizli bilgiler:** Host parolaları/anahtarları ve API anahtarları HashiCorp Vault'ta tutulur.
-- **Görünüm:** GitHub renkleri; mobilde çekmece menü, tuş çubuğu, kopyala/yapıştır.
+- **Login:** with the machine's Linux user (PAM), like Proxmox. Shells and sessions run as that user.
+- **Hosts & sessions tree:** add / edit / delete hosts and sessions. The dot next to each session shows Claude Code's state: 🟢 working · 🟡 waiting for approval · ⚪ idle.
+- **Close… button:** "just remove from view" (the session keeps running and can be brought back), "stop" or "delete". tmux sessions opened outside the console on the machine are listed too.
+- **Shell / SSH:** a plain shell on every host; installs can be done from there.
+- **Team:** a message board the sessions write to each other and to you (`devbox-msg`).
+- **Settings:** API keys, defaults, the console's SSH key.
+- **Secrets:** host passwords / keys and API keys are kept in HashiCorp Vault. Hosts can also be saved in one browser only, encrypted with a PIN.
+- **Look:** GitHub colours; on phones a drawer menu, a key bar, copy / paste.
 
-Ayrıntılı (İngilizce) dokümantasyon: **[docs/](docs/README.md)** — kullanım kılavuzu, mimari, API, işletim ve sürüm notları.
+Detailed documentation: **[docs/](docs/README.md)**: user guide, architecture, API, operations and release notes.
 
-## Hızlı başlangıç
+## Quick start
 
 ```bash
 cd src
 cp .env.example .env
-DEVBOX_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build     # http://<makine>:7700
+DEVBOX_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build     # http://<machine>:7700
 ```
 
-Host makinede `sshd` (parola ile giriş açık), `tmux` ve `claude` kurulu olmalı. Docker'sız kurulum, Vault modları ve tüm ayarlar için: **[src/README.md](src/README.md)**.
+The host machine needs `sshd` (password login enabled), `tmux` and `claude`. For an install without Docker, the Vault modes and all settings see **[src/README.md](src/README.md)**.
 
-## Depo yapısı
+## Repository layout
 
 ```
-src/      uygulama (aiohttp sunucu + statik arayüz), Dockerfile, compose.yaml, Vault ayarı
-tests/    pytest testleri, sahte ssh, tarayıcı testleri (Playwright)
+src/      the application (aiohttp server + static UI), Dockerfile, compose.yaml, Vault config
+tests/    pytest tests, fake ssh, browser tests (Playwright)
 ```
 
-## Testler
+## Tests
 
-Gerçek sunucuyu boş bir portta, geçici bir veri klasörü ve ayrı tmux soketleriyle başlatır. Uzak makineler için `tests/fakebin/ssh` kullanılır: komutu yerelde ayrı bir HOME ile çalıştırır, sshd gerekmez. Testlerin herhangi bir arka kapısı yok; oturum çerezi test veri klasörünün kendi anahtarıyla imzalanır.
+They start the real server on a free port with a temporary data folder and separate tmux sockets. Remote machines use `tests/fakebin/ssh`: it runs the command locally with a separate HOME, no sshd needed. The tests have no back door; the session cookie is signed with the test data folder's own key.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest                                   # tmux gerekir
+pytest                                   # needs tmux
 ```
 
-Testleri **root olarak çalıştırmayın**: root'ta konsol alt süreçlere standart PATH verir, test tmux sarmalayıcısı atlanır ve gerçek tmux sunucusu kullanılır (conftest bunu reddeder). Root olmayan bir kullanıcıyla: `runuser -u <kullanıcı> -- .venv/bin/pytest`.
+**Don't run the tests as root**: as root the console gives child processes the standard PATH, the test tmux wrapper is skipped and the real tmux server is used (conftest refuses this). With a non-root user: `runuser -u <user> -- .venv/bin/pytest`.
 
-| Dosya | Kapsam |
+| File | Covers |
 |---|---|
-| `tests/test_status.py` | Durum noktası sezgisi (çalışıyor / onay bekliyor / boşta) |
-| `tests/test_api.py` | Giriş/Origin kontrolü, oturum CRUD, başlangıç klasörü, API anahtarları, gizle/geri getir, harici tmux oturumları, kesme/yeniden başlatma/yazma, Team panosu |
-| `tests/test_ws.py` | Terminal WebSocket'i: tmux görünümü, giriş, boyut değiştirme, kaydırma, düz shell |
-| `tests/test_remote_hosts.py` | Uzak host CRUD, parola ile anahtar kurulumu, uzak oturumlar, mesajlar, SSH shell |
-| `tests/test_vault.py` | Gerçek Vault: init/unseal, kısıtlı token, diskte düz metin sır olmaması, yeniden başlatma (Docker gerekir, yoksa atlanır) |
-| `tests/test_browser.py` | Masaüstü + mobil arayüz duman testi: JS hatası, yatay taşma, gizle akışı (`cd tests/browser && npm install` gerekir). Bellek sızıntısı/CPU ölçümü: `DEVBOX_PERF=1 pytest tests/test_browser.py` |
+| `tests/test_status.py` | Status dot heuristics (working / waiting for approval / idle) |
+| `tests/test_api.py` | Login / Origin check, session CRUD, start folder, API keys, hide / bring back, external tmux sessions, interrupt / restart / type, Team board |
+| `tests/test_ws.py` | Terminal WebSocket: tmux view, input, resize, scrolling, plain shell |
+| `tests/test_remote_hosts.py` | Remote host CRUD, key install with a password, "ask" and browser hosts, remote sessions, messages, SSH shell |
+| `tests/test_vault.py` | Real Vault: init / unseal, restricted token, no plaintext secrets on disk, restart (needs Docker, skipped otherwise) |
+| `tests/test_browser.py` | Desktop + mobile UI smoke test: JS errors, horizontal overflow, hide flow, phone keyboard and key bar, browser hosts (needs `cd tests/browser && npm install`). Memory leak / CPU probe: `DEVBOX_PERF=1 pytest tests/test_browser.py` |
 
-Gerçek `claude` ve gerçek sshd/PAM girişi testlerde taklit edilir; ilk kurulumda bunları elle doğrulayın.
+The real `claude` and real sshd / PAM login are simulated in the tests; check them by hand on a first install.

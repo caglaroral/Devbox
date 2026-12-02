@@ -1,39 +1,39 @@
 # devbox console
 
-tmux içinde çalışan **Claude Code** (`claude`) oturumlarını, bu makinede ve istediğiniz sayıda uzak makinede tarayıcıdan (mobil dahil) yönetmek için bir web konsolu. Termius'un web arayüzüne benzer: soldaki **Hosts & sessions** ağacında makineleri ve oturumlarını görürsünüz. Her oturumun yanındaki nokta Claude Code'un o anki durumunu gösterir.
+A web console for managing **Claude Code** (`claude`) sessions running in tmux, on this machine and on any number of remote machines, from the browser (phones included). Similar to Termius's web UI: the **Hosts & sessions** tree on the left shows the machines and their sessions. The dot next to each session shows Claude Code's current state.
 
-| Nokta | Anlamı |
+| Dot | Meaning |
 |---|---|
-| 🟢 nabız gibi atan | Claude Code çalışıyor (`esc to interrupt`, `✻ … (3m 19s · ↓ tokens)`) |
-| 🟡 | Onay bekliyor (`Do you want to proceed?`, `❯ 1. Yes`) |
-| ⚪ gri | Boşta |
-| ○ içi boş | Durmuş (kayıtlı ama çalışmıyor) |
-| 🔴 | claude kapandı (pencere açık, *Yeniden başlat* ile kalkar) |
+| 🟢 pulsing | Claude Code is working (`esc to interrupt`, `✻ … (3m 19s · ↓ tokens)`) |
+| 🟡 | Waiting for approval (`Do you want to proceed?`, `❯ 1. Yes`) |
+| ⚪ grey | Idle |
+| ○ hollow | Stopped (saved but not running) |
+| 🔴 | claude exited (the window is open, *Restart* brings it back) |
 
-## Kavramlar
+## Concepts
 
-- **Host:** "Bu makine" ya da SSH ile ulaşılan bir uzak makine. Ad, IP/host, port, kullanıcı ve kimlik bilgisiyle eklenir, düzenlenir, silinir.
-- **Oturum:** Bir host'ta, `main` adlı tmux oturumunun içinde, seçilen **başlangıç klasöründe** çalışan bir `claude`. Kayıt olarak saklanır: görünen ad, tmux adı, sağlayıcı etiketi, klasör, komut, otomatik başlatma.
-  - *Oluştur:* tmux penceresi açılır, `claude` o klasörde otomatik başlar.
-  - *Devam:* `claude --continue` ile o klasördeki son konuşma sürdürülür.
-  - *Kapat…* düğmesi sorar:
-    - **Sadece görünümden kaldır:** Çalışmaya devam eder; "Gizli" listesinden geri getirilir.
-    - **Durdur:** claude kapanır, kayıt kalır.
-    - **Sil:** Kapanır ve kayıt silinir.
-- **Harici oturumlar:** Makinedeki *tüm* tmux oturumları taranır. Konsol dışında açılmış pencereler (ör. `tmux new -s deneme`) "harici" olarak listelenir; izlenebilir, gizlenebilir, kapatılabilir.
-- **Shell / SSH:** Seçili host'ta tmux dışında düz bir login shell açar. Eksik kurulumları (tmux, claude) buradan yapabilirsiniz.
-- **Team:** Kullanıcının tüm host'larındaki oturumların ortak mesaj panosu. Oturumlar `devbox-msg post "…"` / `devbox-msg read` kullanır. Uzak oturumun adresi `ad@host-id` biçimindedir. "Oturuma da yaz" işaretlenirse mesaj `send-keys` ile pencereye yazılır.
-- **Settings:** API anahtarları (oturumlara ortam değişkeni olarak verilir), yeni oturum varsayılanları, gizli bilgi deposu, konsolun SSH public key'i.
+- **Host:** "this machine" or a remote machine reached over SSH. Added, edited and deleted with a name, IP / host name, port, user and credentials.
+- **Session:** a `claude` running on a host, inside the tmux session named `main`, in the chosen **start folder**. Saved as a record: display name, tmux name, provider label, folder, command, autostart.
+  - *Create:* a tmux window opens and `claude` starts in that folder.
+  - *Continue:* `claude --continue` resumes the last conversation in that folder.
+  - The *Close…* button asks:
+    - **Just remove from view:** keeps running; brought back from the "Hidden" list.
+    - **Stop:** claude exits, the record stays.
+    - **Delete:** exits and the record is deleted.
+- **External sessions:** *all* tmux sessions on the machine are scanned. Windows opened outside the console (e.g. `tmux new -s test`) are listed as "external"; they can be watched, hidden or closed.
+- **Shell / SSH:** opens a plain login shell on the selected host, outside tmux. Missing installs (tmux, claude) can be done from there.
+- **Team:** a shared message board for the sessions on all of the user's hosts. Sessions use `devbox-msg post "…"` / `devbox-msg read`. A remote session's address is `name@host-id`. With "Also type it into the session" the message is typed into the window with `send-keys`.
+- **Settings:** API keys (given to sessions as environment variables), new-session defaults, the secret store, the console's SSH public key.
 
-Terminal, ttyd yerine konsolun kendi PTY ⇄ WebSocket köprüsüyle xterm.js'e akar. Her tarayıcı sekmesi tmux'a ayrı bir *grouped session* olarak bağlanır; böylece her sekme farklı bir pencereyi gösterebilir, sekme kapanınca bu geçici görünüm silinir.
+The terminal reaches xterm.js through the console's own PTY ⇄ WebSocket bridge (no ttyd). Every browser tab attaches to tmux as a separate *grouped session*, so each tab can show a different window; the temporary view is removed when the tab closes.
 
-Kopyala/yapıştır:
-- **Masaüstü:** Ctrl+Shift+C ile kopyala, Ctrl+V ile yapıştır; tmux copy-mode'dan OSC 52 ile kopyalama.
-- **Dosya gönderme (📎 Attach):** Her tür dosya (resim, PDF, log, CSV…, en fazla 25 MB). Terminalde Ctrl+V ile yapıştır (ekran görüntüsü), dosyayı terminale sürükle ya da 📎 (mobilde dosya/galeri/kamera). Dosya session'ın çalıştığı klasörde `.devbox/uploads/` altına `<zaman>-<dosya adı>` olarak kaydedilir (git'e girmez, 7 gün sonra silinir) ve yolu prompt'a yazılır.
-- **Event log:** Settings → Event log; terminal bağlantı/kopmaları, host erişimi, session'lar, yüklemeler, girişler. `<data>/users/<kullanıcı>/logs/` altında günlük dosyalar, 7 gün sonra silinir (`DEVBOX_LOG_DAYS`).
-- **Mobil:** Terminale **uzun basınca** ekran metni yerel seçim tutamaçlarıyla açılır (Seçimi kopyala / Terminale yaz). Alttaki tuş çubuğunda Esc, Tab, Ctrl, oklar, ^C, ⇧Tab, PgUp/PgDn, Yapıştır ve ✎ Yaz (dikte/otomatik düzeltme için) bulunur. Kaydırma tmux copy-mode'u sürer, iki parmakla yazı boyutu değişir.
+Copy / paste and more:
+- **Desktop:** Ctrl+Shift+C copies, Ctrl+V pastes; copying from tmux copy-mode works through OSC 52.
+- **Sending files (📎 Attach):** any file type (image, PDF, log, CSV…, up to 25 MB). Paste into the terminal with Ctrl+V (screenshots), drag the file onto the terminal, or use 📎 (on phones: files / gallery / camera). The file is saved in the session's folder under `.devbox/uploads/` as `<time>-<file name>` (kept out of git, deleted after 7 days) and its path is typed into the prompt.
+- **Event log:** Settings → Event log: terminal connects / drops, host reachability, sessions, uploads, logins. Daily files under `<data>/users/<user>/logs/`, deleted after 7 days (`DEVBOX_LOG_DAYS`).
+- **Phone:** a **long press** on the terminal opens the screen text with native selection handles (Copy selection / Type into terminal). The key bar at the bottom has two rows: Esc, ⏎ Enter, Tab, Ctrl, ^C, ⇧Tab, ⋯, Select, Paste, 📎 and ✎ Type (for dictation / autocorrect) on top, arrows and PgUp / PgDn below. Scrolling drives tmux copy-mode; two fingers change the font size.
 
-## Kurulum — Docker Compose (önerilen)
+## Install: Docker Compose (recommended)
 
 ```bash
 cd src
@@ -41,67 +41,67 @@ cp .env.example .env        # DEVBOX_PUBLIC_URL, DEVBOX_LOCAL_LABEL …
 DEVBOX_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-`DEVBOX_COMMIT` isteğe bağlı; verilirse sol alttaki sürüm satırında (`devbox v0.2.0 · a05572c`) ve `/api/whoami` çıktısında görünür. Sürüm numarası `devbox_console/__init__.py` içindedir.
+`DEVBOX_COMMIT` is optional; when given it shows in the version line at the bottom left (`devbox v0.2.0 · a05572c`) and in `/api/whoami`. The version number is in `devbox_console/__init__.py`.
 
-Host makinede gerekenler:
-- `sshd` çalışıyor ve **parola ile giriş açık** olmalı. Giriş ekranı, kullanıcı adı/parolayı host'un sshd'sine (yani PAM'e) sordurur; Proxmox'taki "Linux PAM" girişi gibi.
-- Her kullanıcı için `tmux` ve `claude` kurulu olmalı.
+The host machine needs:
+- `sshd` running with **password login enabled**. The login screen has the host's sshd (that is, PAM) check the user name / password, like the "Linux PAM" login of Proxmox.
+- `tmux` and `claude` installed for every user.
 
-Konteyner, "bu makine"yi de `host.docker.internal:22` üzerinden SSH ile, giriş yapan kullanıcı olarak yönetir. İlk girişte o kullanıcının `~/.ssh/authorized_keys` dosyasına konsolun anahtarı eklenir. Parola saklanmaz.
+The container manages "this machine" over SSH too, through `host.docker.internal:22`, as the logged-in user. On the first login the console's key is added to that user's `~/.ssh/authorized_keys`. The password is not stored.
 
-Önüne TLS'li bir reverse proxy (ya da Tailscale) koyun. Pano kopyalama gibi tarayıcı API'leri HTTPS ister; HTTP'de de yedek yollar çalışır.
+Put a TLS reverse proxy (or Tailscale) in front of it. Browser APIs such as clipboard copy need HTTPS; fallbacks work over HTTP as well.
 
-### Gizli bilgiler — HashiCorp Vault
+### Secrets: HashiCorp Vault
 
-Compose içindeki `vault` servisi (KV v2, `devbox/` mount) şunları tutar:
-- API anahtarları / ortam değişkenleri
-- Her kullanıcının konsol SSH özel anahtarı
-- Host'lar için yapıştırılan özel anahtarlar
-- **İsteğe bağlı olarak saklanan host parolaları** (host formunda "Parolayı Vault'ta sakla"; anahtar girişine izin vermeyen makineler için)
+The `vault` service in the compose file (KV v2, `devbox/` mount) keeps:
+- API keys / environment variables
+- each user's console SSH private key
+- private keys pasted for hosts
+- **host passwords, when chosen** ("Save the password in Vault" in the host form; for machines that don't allow key login)
 
-Özel anahtarlar yalnızca bağlantı anında tmpfs'teki (`/run/devbox`, RAM) 0600 dosyaya açılır.
+Private keys are written to a 0600 file in tmpfs (`/run/devbox`, RAM) only at connection time.
 
-- **Yönetilen mod (varsayılan):** Konsol ilk açılışta Vault'u init eder (1 anahtar payı). Unseal anahtarı ve root token'ı `console-data` volume'undaki `vault-init.json` (0600) dosyasına yazar. Her açılışta Vault'u unseal eder ve kendisi için yalnızca `devbox/` yolunu okuyup yazabilen bir token üretir.
-  > ⚠️ Unseal anahtarı aynı makinede durduğu için bu mod, diskteki sırları Vault'un şifrelemesiyle korur; ama `console-data` volume'una erişen biri Vault'u açabilir. `vault-init.json` dosyasını yedekleyin ve isterseniz root token'ı oradan alıp başka bir yerde saklayın.
-- **Harici Vault:** `compose.yaml`'da `VAULT_ADDR` + `VAULT_TOKEN` (+ `VAULT_MOUNT`) verin. Bu durumda init/unseal yapılmaz. Token'ın `<mount>/data/*` ve `<mount>/metadata/*` için create/read/update/delete yetkisi olmalı.
-- `VAULT_ADDR` verilmezse sırlar `DATA/secrets/` altında 0600 JSON dosyalarda tutulur.
+- **Managed mode (default):** the console initialises Vault on first start (1 key share). It writes the unseal key and the root token to `vault-init.json` (0600) in the `console-data` volume. On every start it unseals Vault and creates a token for itself that can only read and write the `devbox/` path.
+  > ⚠️ Since the unseal key sits on the same machine, this mode protects the secrets on disk with Vault's encryption, but someone with access to the `console-data` volume can open Vault. Back up `vault-init.json`, and if you like, take the root token out of it and keep it somewhere else.
+- **External Vault:** set `VAULT_ADDR` + `VAULT_TOKEN` (+ `VAULT_MOUNT`) in `compose.yaml`. No init / unseal is done then. The token needs create / read / update / delete on `<mount>/data/*` and `<mount>/metadata/*`.
+- Without `VAULT_ADDR` the secrets are kept in 0600 JSON files under `DATA/secrets/`.
 
-## Kurulum — doğrudan (Docker'sız, PAM)
+## Install: directly (without Docker, PAM)
 
 ```bash
 pip install -r requirements.txt
-./run.sh                    # tek kullanıcı: yalnızca çalıştıran kullanıcı girebilir
+./run.sh                    # single user: only the user running it can log in
 ```
 
-Çok kullanıcı için `devbox-console.service` dosyasıyla root olarak systemd servisi çalıştırın. PAM, giriş yapanın parolasını doğrular; tmux, claude ve shell süreçleri o kullanıcının uid'iyle başlatılır.
+For several users run it as root as a systemd service with `devbox-console.service`. PAM checks the password of whoever logs in; tmux, claude and shell processes start with that user's uid.
 
-## Ortam değişkenleri
+## Environment variables
 
-| Değişken | Varsayılan | |
+| Variable | Default | |
 |---|---|---|
-| `DEVBOX_AUTH` | `pam` (Docker imajında `ssh`) | `pam`: in-process PAM, yerel süreçler · `ssh`: host'un sshd'si ile giriş, her şey SSH ile |
-| `DEVBOX_LOCAL_SSH` | `host.docker.internal:22` | `ssh` modunda "bu makine" |
-| `DEVBOX_LOCAL_LABEL` | hostname | Ağaçta görünen ad |
-| `DEVBOX_HOST` / `DEVBOX_PORT` | `127.0.0.1` / `7700` | Dinleme adresi |
-| `DEVBOX_PUBLIC_URL` | `http://HOST:PORT` | Oturumların panoya yazacağı adres (uzak makinelerden erişilebilir olmalı) |
-| `DEVBOX_USERS` | (hepsi) | Girişine izin verilen kullanıcılar, virgülle |
-| `DEVBOX_ALLOW_ROOT` | `0` | root girişi |
-| `DEVBOX_TMUX_SESSION` | `main` | Oturumların tutulduğu tmux oturumu |
-| `DEVBOX_POLL` | `4` | Durum yoklama aralığı (sn) |
-| `DEVBOX_PROJECTS` | `~` | Klasör önerilerinin kökü (Settings'ten host başına değişir) |
-| `DEVBOX_DEFAULT_CMD` | `claude` | Yeni oturum komutu |
+| `DEVBOX_AUTH` | `pam` (`ssh` in the Docker image) | `pam`: in-process PAM, local processes · `ssh`: login through the host's sshd, everything over SSH |
+| `DEVBOX_LOCAL_SSH` | `host.docker.internal:22` | "this machine" in `ssh` mode |
+| `DEVBOX_LOCAL_LABEL` | hostname | Name shown in the tree |
+| `DEVBOX_HOST` / `DEVBOX_PORT` | `127.0.0.1` / `7700` | Listen address |
+| `DEVBOX_PUBLIC_URL` | `http://HOST:PORT` | Address the sessions post to the board with (must be reachable from remote machines) |
+| `DEVBOX_USERS` | (all) | Users allowed to log in, comma separated |
+| `DEVBOX_ALLOW_ROOT` | `0` | root login |
+| `DEVBOX_TMUX_SESSION` | `main` | tmux session that holds the sessions |
+| `DEVBOX_POLL` | `4` | Status polling interval (s) |
+| `DEVBOX_PROJECTS` | `~` | Root of the folder suggestions (changed per host in Settings) |
+| `DEVBOX_DEFAULT_CMD` | `claude` | Command of new sessions |
 | `DEVBOX_DATA` | `~/.local/share/devbox-console` (root: `/var/lib/devbox-console`, Docker: `/data`) | |
-| `VAULT_ADDR` / `VAULT_TOKEN` / `VAULT_MOUNT` | — / — / `devbox` | Bkz. Vault |
+| `VAULT_ADDR` / `VAULT_TOKEN` / `VAULT_MOUNT` | — / — / `devbox` | See Vault |
 
-## Dosyalar
+## Files
 
 ```
 src/
-  devbox_console/app.py          sunucu: auth, host/oturum CRUD, tmux/SSH, PTY⇄WebSocket, SSE
-  devbox_console/secretstore.py  Vault KV v2 / dosya deposu
+  devbox_console/app.py          server: auth, host / session CRUD, tmux / SSH, PTY⇄WebSocket, SSE
+  devbox_console/secretstore.py  Vault KV v2 / file store
   devbox_console/pam.py          libpam (ctypes)
-  devbox_console/static/         index.html, app.js, app.css, login.html (xterm.js CDN'den)
-  devbox-msg                     Team panosu CLI'ı (oturumlar için; /devbox-msg adresinden de indirilebilir)
+  devbox_console/static/         index.html, app.js, app.css, login.html (xterm.js from a CDN)
+  devbox-msg                     Team board CLI (for sessions; also downloadable from /devbox-msg)
   Dockerfile, compose.yaml, vault/vault.hcl, .env.example
-  run.sh, devbox-console.service Docker'sız kurulum
+  run.sh, devbox-console.service install without Docker
 ```
