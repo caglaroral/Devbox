@@ -30,6 +30,7 @@ def seed(c):
     'trainer' fills the screen first: xterm's DOM renderer adds an element per non-empty row, so a half-empty
     screen would look like DOM growth to the leak probe."""
     proj = str(c.work / "proj-a")
+    (c.work / "proj-a" / "sub").mkdir(parents=True, exist_ok=True)  # the file browser goes in and back up
     c.ok("POST", "/api/sessions", {"name": "joseph", "display": "Joseph", "cwd": proj,
                                    "command": "bash -c 'echo hello from joseph; sleep 600'"})
     c.ok("POST", "/api/sessions", {"name": "waiter", "cwd": proj,

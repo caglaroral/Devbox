@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.9.9
+- File browser: **..** (up one folder) lists the parent right away; it waited for the 5 s refresh before.
+
 ## v0.9.8
 - The lock panel of an "ask" host covers the terminal fully: the last screen of another session (e.g. red / green
   diff lines) no longer shows through it.

@@ -2088,7 +2088,8 @@ function fxWatchOpenFile() {
 
 $("#fxList").addEventListener("click", (e) => {
   const li = e.target.closest("li"); if (!li) return;
-  if (li.dataset.up) { fx.dir = parentOf(fx.dir); return go(fxHash(fx.host, fx.name, fx.dir, null)); }
+  // (fx.dir changes in fxRoute: setting it here first made fxRoute skip the listing until the 5 s refresh)
+  if (li.dataset.up) return go(fxHash(fx.host, fx.name, parentOf(fx.dir), null));
   const path = li.dataset.path; if (!path) return;
   if (li.dataset.isdir) { $("#fxFilter").value = ""; if (fx.tab === "recent") fxTab("browse"); return go(fxHash(fx.host, fx.name, path, null)); }
   if (path === fx.file) return $("#fx").classList.add("show-main");

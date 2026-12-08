@@ -44,6 +44,14 @@ fs.mkdirSync(OUT, { recursive: true });
   await d.click('.card[data-name="waiter"] [data-act="unhide"]'); await d.waitForTimeout(800);
   const back = await d.locator('#hostList li.sess[data-name="waiter"]').count();
   console.log(`hide flow: in tree after hide=${visible}, "gizli" link=${more}, back after unhide=${back}`);
+  // file browser: into a folder and back up with "..", both without waiting for the 5 s refresh
+  await d.evaluate(() => openFiles("joseph", "local")); await d.waitForTimeout(1500);
+  await d.click('#fxList li[data-isdir] .nm[title="sub"]'); await d.waitForTimeout(1000);
+  const inSub = await d.evaluate(() => fx.dir.endsWith("/sub") && !document.querySelector('#fxList .nm[title="sub"]'));
+  await d.click("#fxList li[data-up]"); await d.waitForTimeout(1000);
+  const backUp = await d.evaluate(() => !fx.dir.endsWith("/sub") && !!document.querySelector('#fxList .nm[title="sub"]'));
+  console.log(`file browser: into sub=${inSub} back up within 1 s=${backUp}`);
+  if (!inSub || !backUp) errors.push(`file browser: into=${inSub} up=${backUp}`);
   await d.goto(U + "/#/hosts"); await d.waitForTimeout(1000); await shot(d, "d10-hosts");
   const hostCards = await d.locator("#hostCards .host-card").count();
   console.log("hosts page cards:", hostCards);
