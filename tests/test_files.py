@@ -105,3 +105,49 @@ def test_claude_gets_the_files_hint(console):
     text = console.capture("fh", needle="FAKECLAUDE")
     assert "--append-system-prompt" in text, "claude is told that printed paths open in the Files panel"
     assert "inline=1" in text, "claude runs its inline renderer: the conversation flows into the scrollback"
+
+
+def test_html_preview(console):
+    """An HTML file is served with the files around it, under a token URL, as a sandboxed page."""
+    d = console.work / "site"
+    (d / "pages").mkdir(parents=True)
+    (d / "css").mkdir()
+    (d / "pages" / "index.html").write_text('<link rel="stylesheet" href="../css/s.css"><h1>Hi</h1>')
+    (d / "css" / "s.css").write_text("h1{color:red}")
+    (d / ".env").write_text("SECRET=1")
+    (d / "pages" / "app.mjs").write_text("export const x = 1")
+
+    st, _, body = raw(console, "POST", "/api/fs/preview", json.dumps(
+        {"path": str(d / "pages" / "index.html"), "base": str(d)}).encode(), {"Content-Type": "application/json"})
+    assert st == 200, body
+    url = json.loads(body)["url"]
+    assert url.startswith("/preview/") and url.endswith("/pages/index.html")
+    root = url[: -len("pages/index.html")]
+
+    def get(path):  # no cookie: the token is the credential
+        try:
+            with urllib.request.urlopen(console.url + path, timeout=30) as r:
+                return r.status, dict(r.headers), r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    st, h, body = get(url)
+    assert st == 200 and b"<h1>Hi</h1>" in body and h["Content-Type"].startswith("text/html")
+    csp = h["Content-Security-Policy"]
+    assert csp.startswith("sandbox") and "allow-scripts" in csp and "allow-same-origin" not in csp, \
+        "the page must be an opaque origin: no access to the console's cookie or API"
+    st, h, body = get(root + "css/s.css")
+    assert st == 200 and body == b"h1{color:red}" and h["Content-Type"].startswith("text/css")
+    st, h, _ = get(root + "pages/app.mjs")
+    assert h["Content-Type"].startswith("text/javascript") and h["Access-Control-Allow-Origin"] == "*"
+    assert get(root + ".env")[0] == 403, "dotfiles are never served"
+    assert get(root + "pages/%2E%2E/%2E%2E/x")[0] in (403, 404)
+    assert get(root + "nope.html")[0] == 404
+    assert get("/preview/badtoken/pages/index.html")[0] == 404
+
+    # a base the file is not inside: the file's own folder is used
+    st, _, body = raw(console, "POST", "/api/fs/preview", json.dumps(
+        {"path": str(d / "pages" / "index.html"), "base": str(console.work / "proj-a")}).encode(),
+        {"Content-Type": "application/json"})
+    assert json.loads(body)["url"].endswith("/index.html") and "/pages/" not in json.loads(body)["url"]
+    assert raw(console, "POST", "/api/fs/preview", b'{"path": "rel/x.html"}', {"Content-Type": "application/json"})[0] == 400

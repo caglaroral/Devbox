@@ -1873,6 +1873,7 @@ const LANG = {
   conf: L(["mode/properties/properties"], "properties"), dockerfile: L([...SIMPLE, "mode/dockerfile/dockerfile"], "dockerfile"),
 };
 const IMG = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"]);
+const HTML = new Set(["html", "htm"]);
 const VIDEO = new Set(["mp4", "webm"]), AUDIO = new Set(["mp3", "wav", "ogg"]);
 const extOf = (p) => { const n = p.split("/").pop(); return n.toLowerCase() === "dockerfile" ? "dockerfile" : (n.includes(".") ? n.split(".").pop().toLowerCase() : ""); };
 const joinPath = (dir, name) => normPath((dir.endsWith("/") ? dir : dir + "/") + name);
@@ -1993,7 +1994,7 @@ async function fxOpen(path) {
     const text = await r.text();
     if (fx.file !== path) return;
     await fxEditor(text, x);
-    if (x === "md") fxMarkdown(true); // reports read better rendered; "Edit" shows the source
+    if (x === "md" || HTML.has(x)) fxMarkdown(true); // reports / pages read better rendered; "Edit" shows the source
   } catch (e) { if (fx.file === path) body.innerHTML = `<div class="empty danger-text">${esc(e.message)}</div>`; }
 }
 function fxMeta(version) {
@@ -2032,18 +2033,39 @@ function fxButtons() {
   $("#fxSave").disabled = !fx.dirty;
   $("#fxSave").textContent = fx.dirty ? "Save" : "Saved";
   $("#fxReload").classList.toggle("hidden", !fx.cm);
-  $("#fxMd").classList.toggle("hidden", extOf(fx.file || "") !== "md" || !fx.cm);
+  const x = extOf(fx.file || "");
+  $("#fxMd").classList.toggle("hidden", (x !== "md" && !HTML.has(x)) || !fx.cm);
   $("#fxMd").textContent = fx.md ? "Edit" : "Preview";
   $("#fxName").textContent = (fx.file || "").split("/").pop() + (fx.dirty ? " •" : "");
 }
 
+// a preview URL for an HTML file: the page runs sandboxed (no access to the console), with the files of
+// the session's folder (css, js, pictures) next to it; the URL works for a few hours
+async function fxPreviewUrl(path) {
+  const base = fx.root && fx.root !== "~" && path.startsWith(fx.root.replace(/\/?$/, "/")) ? fx.root : parentOf(path);
+  const r = await api("/api/fs/preview", { method: "POST", host: fx.host, body: { path, base } });
+  return r.url;
+}
+
 async function fxMarkdown(on) {
   fx.md = on;
-  const body = $("#fxBody");
-  body.querySelector(".fx-md")?.remove();
+  const body = $("#fxBody"), path = fx.file;
+  body.querySelectorAll(".fx-md, .fx-html").forEach((el) => el.remove());
   body.querySelector(".CodeMirror")?.classList.toggle("hidden", on);
   fxButtons();
   if (!on) { requestAnimationFrame(() => fx.cm?.refresh()); return; }
+  if (HTML.has(extOf(path))) {
+    if (fx.dirty) toast("Preview shows the saved file: Save to see your edits");
+    try {
+      const url = await fxPreviewUrl(path);
+      if (fx.file !== path || !fx.md) return;
+      const f = document.createElement("iframe");
+      f.className = "fx-html"; f.title = path.split("/").pop(); f.src = url;
+      f.setAttribute("sandbox", "allow-scripts allow-forms allow-popups allow-modals allow-downloads");
+      body.appendChild(f);
+    } catch (e) { toast(e.message); fxMarkdown(false); }
+    return;
+  }
   try { await loadAll([`${CDN}marked/12.0.2/marked.min.js`, `${CDN}dompurify/3.1.6/purify.min.js`]); }
   catch (e) { toast(e.message); return fxMarkdown(false); }
   const div = document.createElement("div");
@@ -2111,7 +2133,11 @@ $("#fxRefresh").onclick = () => fxList();
 $("#fxSave").onclick = () => fxSave();
 $("#fxReload").onclick = () => { if (fx.file && fxLeaveOk()) { fx.dirty = false; fxOpen(fx.file); } };
 $("#fxMd").onclick = () => fxMarkdown(!fx.md);
-$("#fxNewTab").onclick = () => fx.file && window.open(fsUrl(fx.file), "_blank", "noopener");
+$("#fxNewTab").onclick = async () => {
+  if (!fx.file) return;
+  if (!HTML.has(extOf(fx.file))) return window.open(fsUrl(fx.file), "_blank", "noopener");
+  try { window.open(await fxPreviewUrl(fx.file), "_blank", "noopener"); } catch (e) { toast(e.message); }
+};
 $("#fxDownload").onclick = () => fx.file && (location.href = fsUrl(fx.file, "&download=1"));
 $("#fxBody").addEventListener("click", (e) => { if (e.target.closest('[data-fx="download"]')) $("#fxDownload").click(); });
 $("#fxBack").onclick = () => { $("#fx").classList.remove("show-main"); };

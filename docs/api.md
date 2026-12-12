@@ -46,6 +46,8 @@ non-GET requests are refused (Origin check). Endpoints that act on one machine t
 | GET | `/api/fs/list?path=` | `{path (resolved), entries: [{name, type, size, mtime, target?}], truncated}` |
 | GET | `/api/fs/recent?path=&minutes=` | files changed lately under `path` |
 | GET | `/api/fs/read?path=[&download=1]` | bytes; header `X-Version: "<size> <mtime>"` |
+| POST | `/api/fs/preview` `{path, base?}` | `{url}`: `/preview/<token>/<path under base>` for an HTML file |
+| GET | `/preview/<token>/<path>` | no login (the token is the credential): files under `base`, `CSP: sandbox allow-scripts …` (no same-origin), no dotfiles / `..` |
 | PUT | `/api/fs/write?path=[&force=1]` | body = content, header `X-Version` (empty for a new file); 409 `{conflict, version}` |
 | POST | `/api/upload?window=&name=` | body = file (≤ 25 MB) → `{path, name, size}` |
 

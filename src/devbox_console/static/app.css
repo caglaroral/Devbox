@@ -476,6 +476,7 @@ dialog.wide[open] { display: flex; }
   background: repeating-conic-gradient(var(--bg-subtle) 0% 25%, var(--bg) 0% 50%) 50% / 20px 20px; }
 .fx-media img, .fx-media video { max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; box-shadow: var(--shadow); }
 .fx-pdf { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+.fx-html { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
 .fx-pre { margin: 0; padding: 12px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; }
 .fx-body .CodeMirror { height: 100%; font: 13px/1.5 var(--mono); }
 .fx-md { padding: 20px 28px; max-width: 920px; line-height: 1.6; }

@@ -1301,7 +1301,7 @@ async def auth_mw(req: web.Request, handler):
         resp = await handler(req)
         resp.headers["Cache-Control"] = "no-cache"  # always revalidate (ETag: a 304 when unchanged)
         return resp
-    if p in PUBLIC_PATHS:
+    if p in PUBLIC_PATHS or p.startswith("/preview/"):  # previews: the token in the URL is the credential
         return await handler(req)
     auth = req.headers.get("Authorization", "")
     if auth.startswith("Bearer "):
@@ -2178,11 +2178,14 @@ FS_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif"
             "mp4": "video/mp4", "webm": "video/webm", "mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}
 
 
-def fs_path(req) -> str:
-    p = req.query.get("path", "")
+def fs_check(p: str) -> str:
     if not (p.startswith("/") or p == "~" or p.startswith("~/")) or "\0" in p:
         raise web.HTTPBadRequest(text="absolute path required")
     return p
+
+
+def fs_path(req) -> str:
+    return fs_check(req.query.get("path", ""))
 
 
 def _fs_rows(raw: str, prefix: str = "") -> list[dict]:
@@ -2227,9 +2230,8 @@ async def api_fs_recent(req):
     return web.json_response({"path": path, "entries": rows})
 
 
-async def api_fs_read(req):
-    """The file's bytes (preview, editor, download). ?download=1 → as an attachment."""
-    b, path = B(req), fs_path(req)
+async def fs_read_bytes(b: Box, path: str) -> tuple[bytes, int, int]:
+    """(data, size, mtime) of a file on the box's host."""
     rc, st = await b.run(["sh", "-c", FS_STAT_SH, "sh", path])
     if rc:
         raise web.HTTPNotFound(text=f"not a file: {path}")
@@ -2239,6 +2241,13 @@ async def api_fs_read(req):
     rc, data = await b.run(["sh", "-c", FS_HOME + 'cat -- "$1"', "sh", path], timeout=120, raw=True)
     if rc:
         raise web.HTTPForbidden(text=f"cannot read {path}")
+    return data, size, mtime
+
+
+async def api_fs_read(req):
+    """The file's bytes (preview, editor, download). ?download=1 → as an attachment."""
+    b, path = B(req), fs_path(req)
+    data, size, mtime = await fs_read_bytes(b, path)
     name = path.rsplit("/", 1)[-1]
     ctype = FS_TYPES.get(name.rsplit(".", 1)[-1].lower() if "." in name else "", "application/octet-stream")
     if ctype == "application/octet-stream" and b"\0" not in data[:8000]:
@@ -2251,6 +2260,76 @@ async def api_fs_read(req):
         # an SVG (or anything else opened directly) never runs as a page of the console
         headers["Content-Security-Policy"] = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
     return web.Response(body=data, headers=headers)
+
+
+# ---- HTML preview: a page (with its css / js / pictures) served from a folder of a host.
+# The URL carries a random token that grants reading under one folder only; the page runs with a CSP sandbox
+# and no allow-same-origin, so it is an opaque origin: it cannot read the console's cookie or call its API.
+PREVIEW_TTL = 4 * 3600
+PREVIEWS: dict[str, dict] = {}  # token -> {user, host, base, expires}
+PREVIEW_TYPES = {**FS_TYPES, "html": "text/html; charset=utf-8", "htm": "text/html; charset=utf-8",
+                 "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
+                 "mjs": "text/javascript; charset=utf-8", "json": "application/json", "map": "application/json",
+                 "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8", "xml": "application/xml",
+                 "wasm": "application/wasm", "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf",
+                 "otf": "font/otf", "avif": "image/avif"}
+PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+
+
+def _preview_gc(now: float):
+    for t in [t for t, p in PREVIEWS.items() if p["expires"] < now]:
+        del PREVIEWS[t]
+
+
+async def api_preview_create(req):
+    """POST {path, base?}: a preview URL for an HTML file. base (default: the file's folder) is the folder
+    the page may load files from; the file must be inside it."""
+    u, b, body = U(req), B(req), await req.json()
+    path = fs_check(str(body.get("path", "")))
+    base = fs_check(str(body.get("base") or path.rsplit("/", 1)[0] or "/").rstrip("/") or "/")
+    prefix = base if base.endswith("/") else base + "/"
+    if not path.startswith(prefix) or "/../" in path + "/" or "/./" in path + "/":
+        base, prefix = path.rsplit("/", 1)[0] or "/", (path.rsplit("/", 1)[0] or "") + "/"
+    now = time.time()
+    _preview_gc(now)
+    mine = sorted((p["expires"], t) for t, p in PREVIEWS.items() if p["user"] == u.name)
+    for _, t in mine[:max(0, len(mine) - 49)]:  # at most 50 live previews per user
+        del PREVIEWS[t]
+    token = secrets.token_urlsafe(24)
+    PREVIEWS[token] = {"user": u.name, "host": b.id, "base": base, "expires": now + PREVIEW_TTL}
+    rel = path[len(prefix):]
+    return web.json_response({"url": f"/preview/{token}/" + urllib.parse.quote(rel)})
+
+
+async def preview_file(req):
+    token, rel = req.match_info["token"], req.match_info.get("rel", "")
+    p = PREVIEWS.get(token)
+    now = time.time()
+    if not p or p["expires"] < now:
+        raise web.HTTPNotFound(text="This preview has expired: open the file again in the Files panel.")
+    parts = [x for x in rel.split("/") if x not in ("", ".")]
+    # no "..", and no dotfiles / dot folders (.env, .git, .ssh): a page never needs them, and the
+    # scripts of a page from a cloned repo should not be able to read them
+    if any(x.startswith(".") or "\0" in x for x in parts):
+        raise web.HTTPForbidden(text="not served in previews (outside the folder, or a dotfile)")
+    if not parts or rel.endswith("/"):
+        parts.append("index.html")
+    p["expires"] = now + PREVIEW_TTL  # sliding: an open preview keeps working
+    b = (await get_user(p["user"])).box(p["host"])
+    path = p["base"].rstrip("/") + "/" + "/".join(parts)
+    try:
+        data, _, _ = await fs_read_bytes(b, path)
+    except RuntimeError as e:  # host locked / unreachable
+        raise web.HTTPBadGateway(text=str(e)[:500])
+    name = parts[-1]
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    ctype = PREVIEW_TYPES.get(ext) or ("text/plain; charset=utf-8" if b"\0" not in data[:8000]
+                                       else "application/octet-stream")
+    return web.Response(body=data, headers={
+        "Content-Type": ctype, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": PREVIEW_CSP, "Referrer-Policy": "no-referrer",
+        # the sandboxed page is an opaque origin: its fetch() / module scripts of its own files need CORS
+        "Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin"})
 
 
 async def api_fs_write(req):
@@ -2952,6 +3031,8 @@ def make_app() -> web.Application:
     r.add_get("/api/fs/recent", api_fs_recent)
     r.add_get("/api/fs/read", api_fs_read)
     r.add_put("/api/fs/write", api_fs_write)
+    r.add_post("/api/fs/preview", api_preview_create)
+    r.add_get("/preview/{token}/{rel:.*}", preview_file)
     r.add_get("/api/logs", api_logs)
     r.add_delete("/api/logs", api_logs)
     r.add_get("/api/settings", api_get_settings)

@@ -52,6 +52,14 @@ fs.mkdirSync(OUT, { recursive: true });
   const backUp = await d.evaluate(() => !fx.dir.endsWith("/sub") && !!document.querySelector('#fxList .nm[title="sub"]'));
   console.log(`file browser: into sub=${inSub} back up within 1 s=${backUp}`);
   if (!inSub || !backUp) errors.push(`file browser: into=${inSub} up=${backUp}`);
+  // HTML preview: the page renders in a sandboxed frame, with its css from the folder above, scripts running
+  await d.evaluate(() => openFiles("joseph", "local", joinPath(fx.root, "sub/page.html"))); await d.waitForTimeout(2500);
+  const pf = d.frames().find((f) => f.url().includes("/preview/"));
+  const prev = pf ? await pf.evaluate(() => ({ t: document.getElementById("out")?.textContent,
+                                               c: getComputedStyle(document.getElementById("out")).color })) : null;
+  console.log("html preview:", JSON.stringify(prev));
+  if (!prev || prev.t !== "js ran, cookie=[blocked]" || prev.c !== "rgb(255, 0, 0)") errors.push(`html preview: ${JSON.stringify(prev)}`);
+  await shot(d, "d9b-html-preview");
   await d.goto(U + "/#/hosts"); await d.waitForTimeout(1000); await shot(d, "d10-hosts");
   const hostCards = await d.locator("#hostCards .host-card").count();
   console.log("hosts page cards:", hostCards);

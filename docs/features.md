@@ -96,6 +96,10 @@ file path printed in the terminal.
   If the file changed on disk after you opened it (for example claude edited it), saving asks before
   overwriting; an open file you have not edited reloads by itself when it changes.
 - Markdown opens rendered (images next to it are shown); **Edit** shows the source.
+- HTML pages open rendered too, with their css / js / pictures from the session folder (`../css/x.css` works);
+  **Edit** shows the source, **Open** shows the page in a new tab. The page runs sandboxed, as a separate origin:
+  it cannot read the console's cookie or call its API, and dotfiles (`.env`, `.git`) are never served to it.
+  A preview link works for 4 h after its last use; links starting with `/` point at the console, not the folder.
 - Lists refresh every 5 s.
 
 claude started by the console is told (through `--append-system-prompt`) to print the absolute path of files

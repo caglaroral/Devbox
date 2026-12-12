@@ -31,6 +31,10 @@ def seed(c):
     screen would look like DOM growth to the leak probe."""
     proj = str(c.work / "proj-a")
     (c.work / "proj-a" / "sub").mkdir(parents=True, exist_ok=True)  # the file browser goes in and back up
+    (c.work / "proj-a" / "sub" / "page.html").write_text(  # HTML preview: rendered, scripts run, sandboxed
+        '<link rel="stylesheet" href="../st.css"><p id="out">static</p>'
+        '<script>document.getElementById("out").textContent = "js ran, cookie=[" + (()=>{try{return document.cookie}catch(e){return "blocked"}})() + "]"</script>')
+    (c.work / "proj-a" / "st.css").write_text("#out { color: rgb(255, 0, 0); }")
     c.ok("POST", "/api/sessions", {"name": "joseph", "display": "Joseph", "cwd": proj,
                                    "command": "bash -c 'echo hello from joseph; sleep 600'"})
     c.ok("POST", "/api/sessions", {"name": "waiter", "cwd": proj,

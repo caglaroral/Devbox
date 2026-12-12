@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.10.0
+- Files panel: **HTML pages open rendered** (sandboxed frame, with their css / js / pictures); **Edit** shows the
+  source, **Open** shows the page in a new tab. The page cannot reach the console's cookie or API.
+
 ## v0.9.9
 - File browser: **..** (up one folder) lists the parent right away; it waited for the 5 s refresh before.
 
