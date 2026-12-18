@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.1
+- The "session is stopped" panel covers the terminal fully: the last screen (red / green diff lines) no longer
+  shows through it (v0.9.8 did this only for the lock panel).
+- Files panel: the list column is resizable: drag its right edge (double-click: default width); the width is
+  kept in the browser.
+
 ## v0.10.0
 - Files panel: **HTML pages open rendered** (sandboxed frame, with their css / js / pictures); **Edit** shows the
   source, **Open** shows the page in a new tab. The page cannot reach the console's cookie or API.

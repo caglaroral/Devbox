@@ -101,6 +101,7 @@ file path printed in the terminal.
   it cannot read the console's cookie or call its API, and dotfiles (`.env`, `.git`) are never served to it.
   A preview link works for 4 h after its last use; links starting with `/` point at the console, not the folder.
 - Lists refresh every 5 s.
+- The list column is resizable: drag its right edge; double-click puts it back.
 
 claude started by the console is told (through `--append-system-prompt`) to print the absolute path of files
 you should look at on their own line, so they can be clicked.

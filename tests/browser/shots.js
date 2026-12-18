@@ -60,6 +60,21 @@ fs.mkdirSync(OUT, { recursive: true });
   console.log("html preview:", JSON.stringify(prev));
   if (!prev || prev.t !== "js ran, cookie=[blocked]" || prev.c !== "rgb(255, 0, 0)") errors.push(`html preview: ${JSON.stringify(prev)}`);
   await shot(d, "d9b-html-preview");
+  // the list column can be dragged wider, and keeps its width after a reload
+  const side0 = await d.evaluate(() => document.querySelector(".fx-side").getBoundingClientRect().width);
+  const g = await d.locator("#fxGrip").boundingBox();
+  await d.mouse.move(g.x + g.width / 2, g.y + 200); await d.mouse.down();
+  await d.mouse.move(g.x + 200, g.y + 200, { steps: 5 }); await d.mouse.up();
+  const side1 = await d.evaluate(() => document.querySelector(".fx-side").getBoundingClientRect().width);
+  await d.reload(); await d.waitForTimeout(1500);
+  const side2 = await d.evaluate(() => document.querySelector(".fx-side").getBoundingClientRect().width);
+  console.log(`files list width: ${side0} -> dragged ${side1} -> after reload ${side2}`);
+  if (!(side1 > side0 + 150) || Math.abs(side2 - side1) > 2) errors.push(`files list resize: ${side0} ${side1} ${side2}`);
+  await d.evaluate(() => localStorage.removeItem("devbox.fxSide"));
+  // the stopped panel hides the terminal behind it (the last screen showed through as red / green bands)
+  const stoppedSolid = await d.evaluate(() => { showStopped({ name: "x", display: "X", cwd: "/" });
+    const ok = document.querySelector("#termOverlay").classList.contains("solid"); overlay(null); return ok; });
+  if (!stoppedSolid) errors.push("stopped panel is see-through");
   await d.goto(U + "/#/hosts"); await d.waitForTimeout(1000); await shot(d, "d10-hosts");
   const hostCards = await d.locator("#hostCards .host-card").count();
   console.log("hosts page cards:", hostCards);

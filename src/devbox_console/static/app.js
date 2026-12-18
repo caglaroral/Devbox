@@ -279,9 +279,10 @@ function connect() {
 function showStopped(w) {
   term.reset();
   $("#termOverlay").dataset.stopped = w ? w.name : "";
-  if (!w) return overlay("Session not found");
+  // solid: nothing runs behind it, and the renderer can keep the last session's rows (red / green diff bands)
+  if (!w) return overlay("Session not found", false, true);
   overlay(`<div class="stopped-box"><b>${esc(w.display)}</b><span>This session is stopped. Folder: <code>${esc(shortPath(w.cwd))}</code></span>
-    <div><button class="btn primary" data-ov="resume">Resume (--continue)</button> <button class="btn" data-ov="fresh">Start fresh</button></div></div>`, true);
+    <div><button class="btn primary" data-ov="resume">Resume (--continue)</button> <button class="btn" data-ov="fresh">Start fresh</button></div></div>`, true, true);
 }
 $("#termOverlay").addEventListener("click", async (e) => {
   const a = e.target.dataset?.ov; if (!a) return;
@@ -2140,6 +2141,30 @@ $("#fxNewTab").onclick = async () => {
 };
 $("#fxDownload").onclick = () => fx.file && (location.href = fsUrl(fx.file, "&download=1"));
 $("#fxBody").addEventListener("click", (e) => { if (e.target.closest('[data-fx="download"]')) $("#fxDownload").click(); });
+// the list column's width: drag its right edge (double-click: back to the default); kept in this browser
+(() => {
+  const fxEl = $("#fx"), grip = $("#fxGrip"), KEY = "devbox.fxSide";
+  const set = (px) => {
+    if (!px) { fxEl.style.removeProperty("--fx-side"); return; }
+    // (the panel may be hidden at page load, width 0: only clamp to the room left when it is on screen)
+    const max = fxEl.clientWidth ? Math.max(240, fxEl.clientWidth - 280) : 2000;
+    fxEl.style.setProperty("--fx-side", `${Math.round(Math.min(Math.max(px, 180), max))}px`);
+  };
+  try { set(+localStorage.getItem(KEY) || 0); } catch {}
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); fxEl.classList.add("resizing");
+    const x0 = fxEl.getBoundingClientRect().left;
+    const move = (ev) => set(ev.clientX - x0);
+    const up = () => {
+      grip.removeEventListener("pointermove", move); fxEl.classList.remove("resizing"); fx.cm?.refresh();
+      try { localStorage.setItem(KEY, parseInt(fxEl.style.getPropertyValue("--fx-side")) || ""); } catch {}
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up, { once: true });
+    grip.addEventListener("pointercancel", up, { once: true });
+  });
+  grip.addEventListener("dblclick", () => { set(0); try { localStorage.removeItem(KEY); } catch {} fx.cm?.refresh(); });
+})();
 $("#fxBack").onclick = () => { $("#fx").classList.remove("show-main"); };
 $("#fxTerm").onclick = () => { if (fxLeaveOk()) { fx.dirty = false; go(termHash(fx.host, fx.name)); } };
 $("#filesBtn").onclick = () => S.current && openFiles(S.current);
